@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maths Route Maps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, practical department tool — quick to scan between lessons.
+   IDEA: a metro map. Each class rides a line; each topic is a station.
+   PICTURE: the class's route drawn as a thick line with filled (done) and hollow (to do) stations.
+   COLOUR and TYPE: white ground, year lines in red/blue/amber/green/black; Figtree 800 + Figtree.
+   LAYOUT: sticky top bar with "who are you" picker; tabs for My classes, Department, Route maps. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#14161a,#eef0f3);--mute:light-dark(#5d636d,#9aa1ab);--line:light-dark(#e3e5e9,#262b33);--soft:light-dark(#f4f5f7,#161a21);--y7:#e6261f;--y8:#0a5cff;--y9:#ffb400;--y10:#00a05a;--y11:light-dark(#14161a,#d9dce1);--y12:#00a3c4;--done:light-dark(#dff4e8,#12301f);--doneline:#00a05a;--mine:light-dark(#fff0c2,#3b3009);--theirs:light-dark(#e3ecff,#14213d);--ok:#00a05a;--focus:#0a5cff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding-block:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;margin-right:auto}
+.brand svg{flex:none}
+.who{display:flex;align-items:center;gap:8px}
+.who label{font-size:14px;color:var(--mute)}
+select{min-height:44px;padding:0 36px 0 12px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);font-size:16px;font-weight:600}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:10px}
+.tabs a{flex:none;padding:8px 14px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.note{font-size:14px;padding:8px 12px;border-radius:8px;background:var(--soft);margin-top:12px}
+.note[hidden]{display:none}
+</style>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 22 L12 13 H27" fill="none" stroke="#e6261f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 8 H14 L22 22 H27" fill="none" stroke="#0a5cff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="#fff" stroke="#14161a" stroke-width="2"/></svg>Maths Route Maps</div>
+    <div class="who"><label for="me">I am</label><select id="me"><option value="">Choose yourself…</option></select></div>
+  </div>
+  <nav class="wrap tabs" aria-label="Views">
+    <a href="#mine" data-v="mine">My classes</a><a href="#dept" data-v="dept">Department</a><a href="#maps" data-v="maps">Route maps</a><a href="#tt" data-v="tt">Timetable</a>
+  </nav>
+</header>
+
+<style>
+main{padding-block:24px 64px}
+.head{display:flex;flex-wrap:wrap;align-items:end;gap:8px 20px;margin-bottom:20px}
+.head h1{font-size:clamp(30px,4vw,44px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;background:var(--bg);text-align:left;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden;width:100%}
+.card::before{content:"";position:absolute;inset:0 auto 0 0;width:8px;background:var(--c)}
+.card{padding-left:24px}
+button.card:hover{border-color:var(--ink)}
+.ctop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cname{font-size:28px;font-weight:800;line-height:1}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--soft);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.meter{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.meter i{display:block;height:100%;background:var(--c)}
+.kv{font-size:14px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}.kv b{font-weight:600;color:var(--mute)}
+.slots{font-size:13px;color:var(--mute)}
+.empty{padding:40px 20px;text-align:center;border:2px dashed var(--line);border-radius:14px}
+.sec-title{font-size:20px;margin:32px 0 12px}
+</style>
+<main class="wrap" id="view" aria-live="polite"><p class="muted">Loading route maps…</p></main>
+
+<style>
+.route{position:relative;margin-top:8px}
+.sect{margin:28px 0 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.sect h2{font-size:22px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 12px;position:relative}
+.st::before{content:"";position:absolute;left:17px;top:0;bottom:0;width:10px;background:var(--c);opacity:.25}
+.st.done::before{opacity:1}
+.st:first-of-type::before{top:22px}
+.dot{width:44px;height:44px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;position:relative;z-index:1;padding:0;margin-top:10px}
+.dot span{width:26px;height:26px;border-radius:50%;border:5px solid var(--c);background:var(--bg);display:grid;place-items:center;color:#fff;font-size:14px;font-weight:800}
+.done .dot span{background:var(--c);border-color:var(--c)}
+.y11 .done .dot span{color:var(--bg)}.y9 .done .dot span{color:#14161a}
+.mile .dot span{width:18px;height:18px;border-radius:4px;border-width:4px;transform:rotate(45deg)}
+.body{padding:10px 14px 12px;margin:5px 0;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);transition:background .2s}
+.done .body{background:var(--done);border-color:var(--doneline)}
+.isnext .body{background:var(--mine);border-color:#e0a100}
+.theirnext .body{background:var(--theirs);border-color:#0a5cff}
+.mile .body{border:0;background:none;padding-block:12px}
+.row1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.tname{font-weight:600;font-size:17px;background:none;border:0;padding:2px 0;text-align:left;min-height:32px}
+.tname:hover{text-decoration:underline}
+.mile .tname{font-weight:800;color:var(--mute);font-size:14px}
+.stamp{font-size:13px;font-weight:800;color:light-dark(#00703f,#5fd39a)}
+.nexttag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;background:var(--y9);color:#14161a;white-space:nowrap}
+.nexttag.other{background:var(--soft);color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{min-height:40px;padding:0 14px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);font-weight:600;font-size:15px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:14px;border-width:1.5px}
+.btn.ghost{border-color:var(--line)}
+.form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;padding:10px;border-radius:10px;background:var(--soft)}
+.form input{min-height:40px;font-size:16px;padding:0 10px;border:1.5px solid var(--mute);border-radius:8px;background:var(--bg)}
+.det{margin-top:10px;font-size:14px;display:grid;gap:10px}
+.det ul{margin:0;padding-left:18px}
+.det table{border-collapse:collapse;width:100%}
+.det td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;white-space:pre-line}
+.det tr:first-child td{font-weight:600;background:var(--soft)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.tag{font-size:12px;font-weight:800;color:var(--mute)}
+.summary{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding:16px;border-radius:14px;background:var(--soft)}
+.big{font-size:40px;font-weight:800;line-height:1}
+.back{background:none;border:0;padding:8px 0;font-weight:600;color:var(--mute);min-height:44px}
+details.prev>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px}
+</style>
+
+<style>
+table.dept{width:100%;border-collapse:collapse;font-size:15px}
+.dept th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px;border-bottom:2px solid var(--ink)}
+.dept td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.dept a{color:var(--ink);font-weight:800;font-size:18px}
+.pct{display:flex;gap:8px;align-items:center;min-width:120px}.pct .meter{flex:1}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.filters button{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:600}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ov{display:grid;gap:12px;margin-top:12px}.ov img{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+</style>
+<style>
+.ttwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-top:8px}
+table.tt{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+.tt th,.tt td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:4px;text-align:center;white-space:nowrap}
+.tt thead th{background:var(--soft);font-weight:600;font-size:12px;color:var(--mute)}
+.tt thead tr:first-child th{color:var(--ink);font-size:13px;font-weight:800}
+.tt th.sname{position:sticky;left:0;z-index:1;background:var(--bg);text-align:left;font-weight:800;padding:4px 10px}
+.tt tr.me th.sname,.tt tr.me td{background:var(--mine)}
+.tt td.x{color:var(--mute);font-size:12px;min-width:44px}
+.tt td.gap{background:var(--soft);min-width:8px;padding:0}
+.tt .cl{display:block;min-width:60px;min-height:40px;border:0;border-radius:6px;padding:3px 5px;font-weight:800;font-size:13px;line-height:1.15;background:color-mix(in srgb,var(--c) 22%,var(--bg));color:var(--ink)}
+.tt .cl small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
+button.cl:hover{outline:2px solid var(--c)}span.cl{padding-top:6px}
+</style>
+<footer class="wrap" style="padding-bottom:32px"><p class="note" id="status" hidden></p><p class="muted" style="font-size:13px">Built from the 2026–27 route map planners, route map slides and timetable. Completions and “next” choices are shared with everyone in the department.</p></footer>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const view=$('#view'), meSel=$('#me'), statusEl=$('#status');
+let D=null, me='', db=null, local=false;
+const prog=new Map(); // `${cls}~${tid}` -> {c,t,d,by}
+const nxt=new Map();  // `${cls}~${staff}` -> {c,s,t}
+const open=new Set(); let editing=null; let yearFilter='all';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const ycol=y=>`var(--y${Math.min(y,12)})`;
+const store=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const recall=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const note=(t)=>{statusEl.textContent=t||'';statusEl.hidden=!t};
+
+/* ---------- data helpers ---------- */
+const scheme=c=>D.classes[c]?.s?D.schemes[D.classes[c].s]:null;
+const items=c=>{const s=scheme(c);return s?s.sections.flatMap(x=>x.items.map(i=>({...i,sec:x}))):[]};
+const tickables=c=>items(c).filter(i=>!i.m);
+const teachers=c=>Object.keys(D.classes[c]?.t||{});
+const myClasses=()=>Object.keys(D.classes).filter(c=>D.classes[c].t[me]);
+function stats(c){
+  const all=tickables(c);const done=all.filter(i=>prog.has(c+'~'+i.id));
+  let last=null;for(const i of done){const p=prog.get(c+'~'+i.id);if(!last||p.d>last.p.d)last={i,p}}
+  return{n:all.length,done:done.length,pct:all.length?Math.round(done.length/all.length*100):0,last};
+}
+const nextOf=(c,s)=>{const n=nxt.get(c+'~'+s);if(!n)return null;return items(c).find(i=>i.id===n.t)||null};
+function slotText(slots){
+  const by={};for(const s of slots){(by[s.p]??=new Set()).add(s.w)}
+  return Object.entries(by).map(([p,w])=>p+(w.size===2?'':' (wk '+[...w][0]+')')).join(', ');
+}
+
+/* ---------- writes (db, or this device only) ---------- */
+async function put(col,id,val){
+  const map=col==='progress'?prog:nxt; const key=id;
+  if(val)map.set(key,val);else map.delete(key);
+  render();
+  if(local){store('rm:'+col,JSON.stringify([...map]));return}
+  try{const ref=db.collection(col).doc(id.replace(/[^A-Za-z0-9_\-.~:@+]/g,'_'));val?await ref.set(val):await ref.delete()}
+  catch(e){note(e&&e.code==='invalid_argument'?'You can view this page but not save changes. Ask the owner to share it with you as a Contributor or Editor.':e&&e.code==='quota_exceeded'?'The shared store is full, so this change was not saved.':'That change could not be saved. Please try again.')}
+}
+const markDone=(c,t,d)=>put('progress',c+'~'+t,{c,t,d,by:me,at:new Date().toISOString()});
+const unmark=(c,t)=>put('progress',c+'~'+t,null);
+const setNext=(c,t)=>put('next',c+'~'+me,t?{c,s:me,t,at:new Date().toISOString()}:null);
+
+/* ---------- views ---------- */
+let lastList='mine';
+function route(){const h=location.hash.slice(1);return h||'mine'}
+function render(){
+  if(!D)return;
+  const r=route();
+  document.querySelectorAll('.tabs a').forEach(a=>a.toggleAttribute('aria-current',false));
+  if(!r.startsWith('class-'))lastList=r.startsWith('map-')?r:r;
+  const tab=r.startsWith('class-')?(lastList.startsWith('map-')?'maps':lastList):r.startsWith('map-')?'maps':r;
+  const t=document.querySelector(`.tabs a[data-v="${tab}"]`);if(t)t.setAttribute('aria-current','page');
+  if(r.startsWith('class-'))return classView(decodeURIComponent(r.slice(6)));
+  if(r==='dept')return deptView();
+  if(r==='maps')return mapsView();
+  if(r==='tt')return ttView();
+  if(r.startsWith('map-'))return mapView(r.slice(4));
+  mineView();
+}
+
+function card(c){
+  const k=D.classes[c],st=stats(c),others=teachers(c).filter(s=>s!==me),sch=scheme(c);
+  const myNext=nextOf(c,me);
+  const theirNext=others.map(s=>[s,nextOf(c,s)]).filter(x=>x[1]);
+  return `<button class="card" style="--c:${ycol(k.y)}" data-open="${esc(c)}">
+    <div class="ctop"><span class="cname">${esc(c)}</span><span class="chip">${sch?esc(sch.name):'No route map yet'}</span></div>
+    ${others.length?`<div class="chips">${others.map(s=>`<span class="chip">Shared with ${esc(s)} · ${k.t[s].length} of ${k.t[s].length+k.t[me].length} lessons</span>`).join('')}</div>`:`<div class="chips"><span class="chip">Only you</span></div>`}
+    ${sch?`<div class="meter" role="img" aria-label="${st.pct}% complete"><i style="width:${st.pct}%"></i></div>
+    <div class="kv"><b>Done</b><span>${st.done} of ${st.n} topics</span>
+      <b>Last</b><span>${st.last?esc(st.last.i.n)+(st.last.p.d?' · '+fmtDate(st.last.p.d):'')+' ('+esc(st.last.p.by)+')':'—'}</span>
+      <b>My next</b><span>${myNext?esc(myNext.n):'Not chosen'}</span>
+      ${theirNext.map(([s,i])=>`<b>${esc(s)} next</b><span>${esc(i.n)}</span>`).join('')}</div>`:''}
+    <div class="slots">Your lessons: ${esc(slotText(k.t[me]))}</div>
+  </button>`;
+}
+function mineView(){
+  if(!me){view.innerHTML=`<div class="head"><h1>Who are you?</h1></div><div class="empty"><p>Choose your initials in <b>I am</b> at the top to see your classes, who you share them with, and their route maps.</p><p class="muted">You can still browse the <a href="#dept">department overview</a> and <a href="#maps">all route maps</a>.</p></div>`;return}
+  const cs=myClasses().sort((a,b)=>D.classes[a].y-D.classes[b].y||a.localeCompare(b));
+  const withMap=cs.filter(c=>scheme(c)),without=cs.filter(c=>!scheme(c));
+  view.innerHTML=`<div class="head"><h1>${esc(me)}’s classes</h1><span class="muted">${cs.length} classes · ${cs.filter(c=>teachers(c).length>1).length} shared</span></div>
+  <div class="grid">${withMap.map(card).join('')}</div>
+  ${without.length?`<h2 class="sec-title">Classes without a route map yet</h2><div class="grid">${without.map(card).join('')}</div>`:''}`;
+}
+
+function topicDetail(i){
+  let h='';
+  if(i.core||i.adv)h+=`<div class="cols">${i.core?.length?`<div><div class="tag">Core</div><ul>${i.core.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${i.adv?.length?`<div><div class="tag">Advanced</div><ul>${i.adv.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</div>`;
+  if(i.o?.length)h+=`<div><div class="tag">Learning objectives</div><ul>${i.o.map(([a,b])=>`<li><b>${esc(a)}</b> — ${esc(b)}</li>`).join('')}</ul></div>`;
+  if(i.img?.length)h+=`<div class="ov">${i.img.map(f=>`<img src="${esc(f)}" alt="Route map slide: ${esc(i.n)}" loading="lazy">`).join('')}</div>`;
+  if(i.d?.length)h+=`<div class="scroll"><table>${i.d.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  return h||'<p class="muted">No further detail in the route map for this topic.</p>';
+}
+function station(c,i,ro){
+  const key=c+'~'+i.id,p=prog.get(key),isOpen=open.has(key);
+  const nextBy=teachers(c).filter(s=>nxt.get(c+'~'+s)?.t===i.id);
+  if(i.m)return `<div class="st mile"><div class="dot" aria-hidden="true"><span></span></div><div class="body"><span class="tname">${esc(i.n)}</span></div></div>`;
+  const ed=editing===key;
+  const mineNext=nxt.get(c+'~'+me)?.t===i.id;
+  const cls=p?'done':mineNext?'isnext':nextBy.length?'theirnext':'';
+  return `<div class="st ${cls}">
+    <button class="dot" data-tick="${esc(i.id)}" aria-label="${p?'Completed: '+esc(i.n):'Mark '+esc(i.n)+' complete'}" ${ro?'disabled':''}><span>${p?'✓':''}</span></button>
+    <div class="body">
+      <div class="row1"><button class="tname" data-tog="${esc(i.id)}" aria-expanded="${isOpen}">${esc(i.n)}</button>
+        ${i.l?`<span class="chip">${esc(i.l)}</span>`:''}
+        ${p?`<span class="stamp">✓ ${p.d?fmtDate(p.d)+' · ':''}${esc(p.by)}</span>`:''}
+        ${nextBy.map(s=>`<span class="nexttag ${s===me?'':'other'}">${s===me?'My next':esc(s)+' next'}</span>`).join('')}</div>
+      ${ed?`<form class="form" data-save="${esc(i.id)}"><label for="dt">Completed on</label><input type="date" id="dt" value="${esc(p?.d||today())}" required><button class="btn pri sm">Save</button><button type="button" class="btn sm ghost" data-cancel>Cancel</button></form>`:''}
+      ${!ro&&!ed?`<div class="acts">${p?`<button class="btn sm ghost" data-edit="${esc(i.id)}">Change date</button><button class="btn sm ghost" data-undo="${esc(i.id)}">Undo</button>`:`<button class="btn sm pri" data-today="${esc(i.id)}">✓ Done today</button><button class="btn sm ghost" data-edit="${esc(i.id)}">Done on another date…</button>`}
+        ${mineNext?`<button class="btn sm ghost" data-next="">Clear my next</button>`:p?'':`<button class="btn sm ghost" data-next="${esc(i.id)}">I’ll teach this next</button>`}</div>`:''}
+      ${isOpen?`<div class="det">${topicDetail(i)}</div>`:''}
+    </div></div>`;
+}
+function classView(c){
+  const k=D.classes[c];if(!k){view.innerHTML='<p>Class not found.</p>';return}
+  const sch=scheme(c),st=stats(c),ro=!me||!k.t[me];
+  const tl=teachers(c);
+  view.innerHTML=`<button class="back" data-go="${esc(lastList)}">← Back</button>
+  <div class="head"><h1 style="color:${k.y===9?'inherit':ycol(k.y)}">${esc(c)}</h1><span class="chip">${sch?esc(sch.name):'No route map yet'}</span></div>
+  <div class="summary" style="--c:${ycol(k.y)}">
+    ${sch?`<div><div class="big">${st.pct}%</div><div class="muted">${st.done} of ${st.n} topics done</div></div>`:''}
+    <div class="kv">${tl.map(s=>`<b>${esc(s)}${s===me?' (you)':''}</b><span>${k.t[s].length} lessons a fortnight · ${esc(slotText(k.t[s]))}${nextOf(c,s)?' · next: '+esc(nextOf(c,s).n):''}</span>`).join('')}</div>
+  </div>
+  ${ro&&me?`<p class="note">You don’t teach ${esc(c)}, so this is read-only.</p>`:''}
+  ${!me?`<p class="note">Choose yourself in <b>I am</b> to tick off topics.</p>`:''}
+  ${sch?`<div class="route ${k.y===9?'y9':k.y===11?'y11':''}" style="--c:${ycol(k.y)}">${sch.sections.map((s,si)=>{
+    const inner=s.items.map(i=>station(c,i,ro)).join('');
+    const left=s.items.filter(i=>!i.m&&!prog.has(c+'~'+i.id)).length;
+    const head=`<div class="sect"><h2>${esc(s.name)}</h2><span class="muted">${s.items.filter(i=>!i.m).length-left} of ${s.items.filter(i=>!i.m).length} done</span>${!ro&&left&&s.prev?`<button class="btn sm ghost" data-all="${si}">Mark all done</button>`:''}</div>`;
+    return s.prev?`<details class="prev"><summary>${esc(s.name)} (taught last year)</summary>${head}${inner}</details>`:head+inner;
+  }).join('')}</div>`:`<div class="empty"><p>No route map has been uploaded for ${esc(c)} yet.</p></div>`}`;
+}
+
+function deptView(){
+  const ys=[...new Set(Object.values(D.classes).map(k=>k.y))].sort((a,b)=>a-b);
+  const cs=Object.keys(D.classes).filter(c=>(yearFilter==='all'||D.classes[c].y==yearFilter)&&scheme(c)).sort((a,b)=>D.classes[a].y-D.classes[b].y||a.localeCompare(b));
+  view.innerHTML=`<div class="head"><h1>Department overview</h1><span class="muted">Where every class is on its route map</span></div>
+  <div class="filters">${['all',...ys.filter(y=>y<12)].map(y=>`<button data-year="${y}" aria-pressed="${yearFilter==y}">${y==='all'?'All years':'Year '+y}</button>`).join('')}</div>
+  <table class="dept stack"><thead><tr><th>Class</th><th>Teachers</th><th>Route map</th><th>Progress</th><th>Last completed</th><th>Next</th></tr></thead><tbody>
+  ${cs.map(c=>{const k=D.classes[c],st=stats(c);return `<tr><td><a href="#class-${encodeURIComponent(c)}">${esc(c)}</a></td><td>${teachers(c).map(esc).join(', ')}</td><td>${esc(scheme(c).name)}</td>
+  <td><div class="pct" style="--c:${ycol(k.y)}"><div class="meter"><i style="width:${st.pct}%"></i></div><span>${st.pct}%</span></div></td>
+  <td>${st.last?esc(st.last.i.n)+'<br><span class="muted">'+fmtDate(st.last.p.d)+' · '+esc(st.last.p.by)+'</span>':'<span class="muted">—</span>'}</td>
+  <td>${teachers(c).map(s=>{const n=nextOf(c,s);return n?`${esc(s)}: ${esc(n.n)}`:''}).filter(Boolean).join('<br>')||'<span class="muted">—</span>'}</td></tr>`}).join('')}</tbody></table>`;
+}
+
+function mapsView(){
+  view.innerHTML=`<div class="head"><h1>All route maps</h1><span class="muted">Each route map and the classes following it</span></div>
+  <div class="grid">${Object.entries(D.schemes).map(([id,s])=>{const cs=Object.keys(D.classes).filter(c=>D.classes[c].s===id);const y=D.classes[cs[0]].y;
+    return `<button class="card" style="--c:${ycol(y)}" data-map="${esc(id)}"><div class="ctop"><span class="cname" style="font-size:22px">${esc(s.name)}</span></div>
+    <div class="muted" style="font-size:14px">${s.sections.reduce((n,x)=>n+x.items.filter(i=>!i.m).length,0)} topics · ${s.sections.map(x=>esc(x.name)).join(' → ')}</div>
+    <div class="chips">${cs.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}</div></button>`}).join('')}</div>`;
+}
+function mapView(id){
+  const s=D.schemes[id];if(!s){location.hash='maps';return}
+  const cs=Object.keys(D.classes).filter(c=>D.classes[c].s===id);const y=D.classes[cs[0]].y;
+  view.innerHTML=`<button class="back" data-go="maps">← All route maps</button>
+  <div class="head"><h1>${esc(s.name)}</h1><div class="chips">${cs.map(c=>`<a class="chip" href="#class-${encodeURIComponent(c)}">${esc(c)}</a>`).join('')}</div></div>
+  ${(s.ov||[]).map(k=>{const o=D.overviews[k];return o?`<details ${s.ov.length===1?'open':''}><summary class="tname" style="cursor:pointer">${esc(o[0])} (original slides)</summary><div class="ov">${o[1].map(f=>`<img src="${esc(f)}" alt="${esc(o[0])}" loading="lazy">`).join('')}</div></details>`:''}).join('')}
+  <div class="route ${y===9?'y9':y===11?'y11':''}" style="--c:${ycol(y)}">${s.sections.map(sec=>`<div class="sect"><h2>${esc(sec.name)}</h2></div>${sec.items.map(i=>station('~map',i,true)).join('')}`).join('')}</div>`;
+}
+
+let ttWeek=recall('rm:wk')||'A', ttDay='all';
+function ttView(){
+  const W=D.tt[ttWeek]; if(!W){view.innerHTML='<p>No timetable loaded.</p>';return}
+  const days=['Mon','Tue','Wed','Thu','Fri'];
+  let dcur='Mon';const cols=W.h.map((h,i)=>({h,i,day:/Break/.test(h)?dcur:(dcur=h.slice(0,3))})).filter(c=>ttDay==='all'||c.day===ttDay);
+  const staffRows=Object.keys(W.rows).sort((a,b)=>(b===me)-(a===me)||a.localeCompare(b));
+  const groups=[];for(const c of cols){const g=groups[groups.length-1];g&&g.day===c.day?g.n++:groups.push({day:c.day,n:1})}
+  const cell=(v,h)=>{
+    if(/Break|DP|Reg/.test(h)&&!v)return `<td class="${/Break/.test(h)?'gap':'x'}"></td>`;
+    if(!v)return '<td></td>';
+    const [code,...rest]=v.split(' ');
+    const k=D.classes[code];
+    if(k&&!/Reg/.test(h))return `<td><button class="cl" style="--c:${ycol(k.y)}" data-open="${esc(code)}" title="${esc(code)} – ${esc(teachers(code).join(', '))}">${esc(code)}<small>${esc(rest.join(' '))}</small></button></td>`;
+    if(D.ttonly?.includes(code))return `<td><span class="cl" style="--c:var(--y12);background:var(--soft)">${esc(code)}<small>${esc(rest.join(' '))}</small></span></td>`;
+    return `<td class="x">${esc(v)}</td>`;
+  };
+  view.innerHTML=`<div class="head"><h1>Department timetable</h1><span class="muted">Week ${esc(ttWeek)} · tap a class to open its route map</span></div>
+  <div class="filters"><button data-wk="A" aria-pressed="${ttWeek==='A'}">Week A</button><button data-wk="B" aria-pressed="${ttWeek==='B'}">Week B</button>
+  <span style="width:12px"></span>${['all',...days].map(d=>`<button data-day="${d}" aria-pressed="${ttDay===d}">${d==='all'?'Whole week':d}</button>`).join('')}</div>
+  <div class="ttwrap"><table class="tt"><thead><tr><th class="sname">Staff</th>${groups.map(g=>`<th colspan="${g.n}">${g.day}</th>`).join('')}</tr>
+  <tr><th class="sname"></th>${cols.map(c=>`<th>${/Break/.test(c.h)?'':esc(c.h.replace(/^[A-Z][a-z]{2} ?/,''))}</th>`).join('')}</tr></thead>
+  <tbody>${staffRows.map(st=>`<tr class="${st===me?'me':''}"><th class="sname">${esc(st)}</th>${cols.map(c=>cell(W.rows[st][c.i],c.h)).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="muted" style="font-size:13px">Grey text is duties, registration and other non-lesson entries, as written on the notice board. Grey boxes are lessons with no route map in this app. ${me?'Your row is highlighted and shown first.':'Choose yourself in “I am” to highlight your row.'}</p>`;
+}
+
+/* ---------- events ---------- */
+view.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const c=decodeURIComponent((route().match(/^class-(.+)/)||[])[1]||'');
+  if(b.dataset.open){location.hash='class-'+encodeURIComponent(b.dataset.open);scrollTo(0,0);return}
+  if(b.dataset.map){location.hash='map-'+b.dataset.map;scrollTo(0,0);return}
+  if(b.dataset.go){location.hash=b.dataset.go;return}
+  if(b.dataset.year){yearFilter=b.dataset.year;render();return}
+  if(b.dataset.wk){ttWeek=b.dataset.wk;store('rm:wk',ttWeek);render();return}
+  if(b.dataset.day){ttDay=b.dataset.day;render();return}
+  if(b.dataset.tog){const k=(c||'~map')+'~'+b.dataset.tog;open.has(k)?open.delete(k):open.add(k);render();return}
+  if(!c)return;
+  if(b.dataset.tick!==undefined||b.dataset.today){const t=b.dataset.tick??b.dataset.today;if(!prog.has(c+'~'+t)){markDone(c,t,today());if(nxt.get(c+'~'+me)?.t===t)setNext(c,null)}return}
+  if(b.dataset.edit){editing=c+'~'+b.dataset.edit;render();$('#dt')?.focus();return}
+  if('cancel' in b.dataset){editing=null;render();return}
+  if(b.dataset.undo){unmark(c,b.dataset.undo);return}
+  if(b.dataset.next!==undefined){setNext(c,b.dataset.next);return}
+  if(b.dataset.all){(async()=>{const s=scheme(c).sections[+b.dataset.all];for(const i of s.items)if(!i.m&&!prog.has(c+'~'+i.id))await markDone(c,i.id,'');})();return}
+});
+view.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;const c=decodeURIComponent(route().slice(6));const t=f.dataset.save;const d=f.querySelector('input').value||today();
+  editing=null;markDone(c,t,d);
+  if(nxt.get(c+'~'+me)?.t===t)setNext(c,null);
+});
+meSel.addEventListener('change',()=>{me=meSel.value;store('rm:me',me||null);render()});
+addEventListener('hashchange',()=>{editing=null;render()});
+
+/* ---------- boot ---------- */
+(async()=>{
+  try{D=await (await fetch('data.json')).json()}catch(e){view.innerHTML='<p>Could not load the route maps.</p>';return}
+  meSel.insertAdjacentHTML('beforeend',D.staff.map(s=>`<option>${esc(s)}</option>`).join(''));
+  const saved=recall('rm:me');if(saved&&D.staff.includes(saved)){me=saved;meSel.value=saved}
+  render();
+  db=window.claude?.use?await window.claude.use('db'):null;
+  if(!db){
+    local=true;
+    try{for(const[k,v]of JSON.parse(recall('rm:progress')||'[]'))prog.set(k,v);for(const[k,v]of JSON.parse(recall('rm:next')||'[]'))nxt.set(k,v)}catch(e){}
+    note('Shared saving isn’t available here, so ticks are only saved on this device. Open the page from its claude.ai link to share progress with the department.');render();return;
+  }
+  let pending=2;const timer=setTimeout(()=>note('Still connecting to the shared progress… what you see may be out of date.'),10000);
+  const sub=(col,map)=>db.collection(col).onSnapshot(snap=>{
+    map.clear();for(const d of snap.docs){const v=d.data();if(v&&typeof v.c==='string'&&typeof v.t==='string')map.set(col==='progress'?v.c+'~'+v.t:v.c+'~'+v.s,v)}
+    if(!snap.metadata.fromCache&&--pending<=0){clearTimeout(timer);note('')}
+    render();
+  },err=>{clearTimeout(timer);note('Shared progress could not be loaded. Changes may not save.')});
+  sub('progress',prog);sub('next',nxt);
+})();
+}
+</script>
+</body>
+</html>
