@@ -110,6 +110,12 @@ button.card:hover{border-color:var(--ink)}
 .det tr:first-child td{font-weight:600;background:var(--soft)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
 .tag{font-size:12px;font-weight:800;color:var(--mute)}
+.subs{display:grid;gap:4px;margin-top:6px}
+.subrow{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+.subrow.sdone{background:var(--done);border-color:var(--doneline)}.subrow.splan{background:var(--mine);border-color:#e0a100}.subrow.sother{background:var(--theirs)}
+.subtick{flex:none;width:32px;height:32px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);font-weight:800;padding:0}
+.sdone .subtick{background:var(--doneline);border-color:var(--doneline);color:#fff}
+.sname2{flex:1;font-size:15px}.subrow .btn{flex:none}
 .summary{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding:16px;border-radius:14px;background:var(--soft)}
 .big{font-size:40px;font-weight:800;line-height:1}
 .back{background:none;border:0;padding:8px 0;font-weight:600;color:var(--mute);min-height:44px}
@@ -142,7 +148,7 @@ table.tt{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%
 .tt .cl small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
 button.cl:hover{outline:2px solid var(--c)}span.cl{padding-top:6px}
 </style>
-<footer class="wrap" style="padding-bottom:32px"><p class="note" id="status" hidden></p><p class="muted" style="font-size:13px">Built from the 2026–27 route map planners, route map slides and timetable. Completions and “next” choices are shared with everyone in the department.</p></footer>
+<footer class="wrap" style="padding-bottom:32px"><p class="note" id="status" hidden></p><p class="muted" style="font-size:13px">Built from the 2026–27 route map planners, route map slides and timetable. Completions and plans are shared with everyone in the department.</p></footer>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -166,7 +172,7 @@ const view=$('#view'), meSel=$('#me'), statusEl=$('#status');
 let D=null, me='', db=null, local=false, viaFirebase=false;
 const dbCol=c=>viaFirebase?COLS[c]:c;
 const prog=new Map(); // `${cls}~${tid}` -> {c,t,d,by}
-const nxt=new Map();  // `${cls}~${staff}` -> {c,s,t}
+const nxt=new Map();  // plan entries: docId -> {c,s,t}  (docId `${cls}~${staff}~${topic}`; older single-next docs `${cls}~${staff}`)
 const open=new Set(); let editing=null; let yearFilter='all';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
@@ -181,12 +187,35 @@ const items=c=>{const s=scheme(c);return s?s.sections.flatMap(x=>x.items.map(i=>
 const tickables=c=>items(c).filter(i=>!i.m);
 const teachers=c=>Object.keys(D.classes[c]?.t||{});
 const myClasses=()=>Object.keys(D.classes).filter(c=>D.classes[c].t[me]);
+// Year 7/8 blocks: each Core/Advanced line is a subtopic that can be ticked and planned on its own
+const subsOf=i=>[...(i.core||[]).map((n,k)=>({id:i.id+'.c'+k,n,lvl:'Core'})),...(i.adv||[]).map((n,k)=>({id:i.id+'.a'+k,n,lvl:'Advanced'}))];
+const subDone=(c,i,sid)=>prog.get(c+'~'+sid)||prog.get(c+'~'+i.id);
+function blockRec(c,i){ // completion record for a topic, or null
+  const p=prog.get(c+'~'+i.id);if(p)return p;
+  const ss=subsOf(i);if(!ss.length)return null;
+  let last=null;for(const x of ss){const q=prog.get(c+'~'+x.id);if(!q)return null;if(!last||q.d>last.d)last=q}
+  return last;
+}
+function nameOf(c,t){ // topic or subtopic name
+  const m=t.match(/^(.*)\.([ca])(\d+)$/);
+  const i=items(c).find(x=>x.id===(m?m[1]:t));if(!i)return null;
+  if(!m)return i.n;
+  const sub=subsOf(i).find(x=>x.id===t);return sub?sub.n+' ('+i.n+')':i.n;
+}
 function stats(c){
-  const all=tickables(c);const done=all.filter(i=>prog.has(c+'~'+i.id));
-  let last=null;for(const i of done){const p=prog.get(c+'~'+i.id);if(!last||p.d>last.p.d)last={i,p}}
+  const all=tickables(c);const done=all.filter(i=>blockRec(c,i));
+  let last=null;
+  for(const v of prog.values()){if(v.c!==c||!v.d)continue;const n=nameOf(c,v.t);if(n&&(!last||v.d>last.p.d||(v.d===last.p.d&&(v.at||'')>(last.p.at||''))))last={i:{n},p:v}}
   return{n:all.length,done:done.length,pct:all.length?Math.round(done.length/all.length*100):0,last};
 }
-const nextOf=(c,s)=>{const n=nxt.get(c+'~'+s);if(!n)return null;return items(c).find(i=>i.id===n.t)||null};
+const plansOf=(c,s)=>[...nxt.values()].filter(v=>v.c===c&&v.s===s&&nameOf(c,v.t));
+const planKey=(c,s,t)=>{for(const[k,v]of nxt)if(v.c===c&&v.s===s&&v.t===t)return k;return null};
+const planned=(c,s,t)=>!!planKey(c,s,t);
+function planList(c,s,max){
+  const ps=plansOf(c,s);if(!ps.length)return'';
+  const names=ps.map(v=>esc(nameOf(c,v.t)));
+  return max&&names.length>max?names.slice(0,max).join(', ')+` and ${names.length-max} more`:names.join(', ');
+}
 function slotText(slots){
   const by={};for(const s of slots){(by[s.p]??=new Set()).add(s.w)}
   return Object.entries(by).map(([p,w])=>p+(w.size===2?'':' (wk '+[...w][0]+')')).join(', ');
@@ -203,7 +232,13 @@ async function put(col,id,val){
 }
 const markDone=(c,t,d)=>put('progress',c+'~'+t,{c,t,d,by:me,at:new Date().toISOString()});
 const unmark=(c,t)=>put('progress',c+'~'+t,null);
-const setNext=(c,t)=>put('next',c+'~'+me,t?{c,s:me,t,at:new Date().toISOString()}:null);
+const addPlan=(c,t)=>put('next',c+'~'+me+'~'+t,{c,s:me,t,at:new Date().toISOString()});
+const dropPlan=(c,t)=>{const k=planKey(c,me,t);if(k)put('next',k,null)};
+const togglePlan=(c,t)=>planned(c,me,t)?dropPlan(c,t):addPlan(c,t);
+function tickToday(c,t){ // tick a topic or subtopic today and take it (and a block's subtopics) out of my plan
+  markDone(c,t,today());dropPlan(c,t);
+  for(const v of [...nxt.values()])if(v.c===c&&v.s===me&&v.t.startsWith(t+'.'))dropPlan(c,v.t);
+}
 
 /* ---------- views ---------- */
 let lastList='mine';
@@ -225,16 +260,16 @@ function render(){
 
 function card(c){
   const k=D.classes[c],st=stats(c),others=teachers(c).filter(s=>s!==me),sch=scheme(c);
-  const myNext=nextOf(c,me);
-  const theirNext=others.map(s=>[s,nextOf(c,s)]).filter(x=>x[1]);
+  const myPlan=planList(c,me,3);
+  const theirPlans=others.map(s=>[s,planList(c,s,3)]).filter(x=>x[1]);
   return `<button class="card" style="--c:${ycol(k.y)}" data-open="${esc(c)}">
     <div class="ctop"><span class="cname">${esc(c)}</span><span class="chip">${sch?esc(sch.name):'No route map yet'}</span></div>
     ${others.length?`<div class="chips">${others.map(s=>`<span class="chip">Shared with ${esc(s)} · ${k.t[s].length} of ${k.t[s].length+k.t[me].length} lessons</span>`).join('')}</div>`:`<div class="chips"><span class="chip">Only you</span></div>`}
     ${sch?`<div class="meter" role="img" aria-label="${st.pct}% complete"><i style="width:${st.pct}%"></i></div>
     <div class="kv"><b>Done</b><span>${st.done} of ${st.n} topics</span>
       <b>Last</b><span>${st.last?esc(st.last.i.n)+(st.last.p.d?' · '+fmtDate(st.last.p.d):'')+' ('+esc(st.last.p.by)+')':'—'}</span>
-      <b>My next</b><span>${myNext?esc(myNext.n):'Not chosen'}</span>
-      ${theirNext.map(([s,i])=>`<b>${esc(s)} next</b><span>${esc(i.n)}</span>`).join('')}</div>`:''}
+      <b>My plan</b><span>${myPlan||'Nothing planned'}</span>
+      ${theirPlans.map(([s,l])=>`<b>${esc(s)} plan</b><span>${l}</span>`).join('')}</div>`:''}
     <div class="slots">Your lessons: ${esc(slotText(k.t[me]))}</div>
   </button>`;
 }
@@ -247,20 +282,35 @@ function mineView(){
   ${without.length?`<h2 class="sec-title">Classes without a route map yet</h2><div class="grid">${without.map(card).join('')}</div>`:''}`;
 }
 
-function topicDetail(i){
+function subList(c,i,ro){
+  const ss=subsOf(i);if(!ss.length)return'';
+  return `<div class="subs">${ss.map(x=>{
+    const p=subDone(c,i,x.id),mine=planned(c,me,x.id),others=teachers(c).filter(s=>s!==me&&planned(c,s,x.id));
+    const own=prog.get(c+'~'+x.id);
+    return `<div class="subrow ${p?'sdone':''} ${mine?'splan':others.length?'sother':''}">
+      <button class="subtick" data-stick="${esc(x.id)}" aria-pressed="${!!p}" aria-label="${p?'Completed: ':'Mark complete: '}${esc(x.n)}" ${ro||(p&&!own)?'disabled':''}>${p?'✓':''}</button>
+      <span class="sname2">${esc(x.n)} <span class="tag">${x.lvl}</span>${p?` <span class="stamp">✓ ${p.d?fmtDate(p.d)+' · ':''}${esc(p.by)}</span>`:''}${others.map(s=>` <span class="nexttag other">${esc(s)} plan</span>`).join('')}</span>
+      ${ro||p?'':`<button class="btn sm ${mine?'pri':'ghost'}" data-plan="${esc(x.id)}" aria-pressed="${mine}">${mine?'✓ In my plan':'Add to plan'}</button>`}
+    </div>`}).join('')}</div>`;
+}
+function topicDetail(i,c,ro){
   let h='';
-  if(i.core||i.adv)h+=`<div class="cols">${i.core?.length?`<div><div class="tag">Core</div><ul>${i.core.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${i.adv?.length?`<div><div class="tag">Advanced</div><ul>${i.adv.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</div>`;
+  if(c&&c!=='~map'&&subsOf(i).length)h+=`<div><div class="tag">Subtopics — tick each as you teach it, or add several to your plan</div>${subList(c,i,ro)}</div>`;
+  else if(i.core||i.adv)h+=`<div class="cols">${i.core?.length?`<div><div class="tag">Core</div><ul>${i.core.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${i.adv?.length?`<div><div class="tag">Advanced</div><ul>${i.adv.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</div>`;
   if(i.o?.length)h+=`<div><div class="tag">Learning objectives</div><ul>${i.o.map(([a,b])=>`<li><b>${esc(a)}</b> — ${esc(b)}</li>`).join('')}</ul></div>`;
   if(i.img?.length)h+=`<div class="ov">${i.img.map(f=>`<img src="${esc(f)}" alt="Route map slide: ${esc(i.n)}" loading="lazy">`).join('')}</div>`;
   if(i.d?.length)h+=`<div class="scroll"><table>${i.d.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>`;
   return h||'<p class="muted">No further detail in the route map for this topic.</p>';
 }
 function station(c,i,ro){
-  const key=c+'~'+i.id,p=prog.get(key),isOpen=open.has(key);
-  const nextBy=teachers(c).filter(s=>nxt.get(c+'~'+s)?.t===i.id);
+  const key=c+'~'+i.id,own=prog.get(key),p=i.m?null:blockRec(c,i),isOpen=open.has(key);
+  const ss=i.m?[]:subsOf(i),sdone=ss.filter(x=>subDone(c,i,x.id)).length;
+  const touches=s=>planned(c,s,i.id)||ss.some(x=>planned(c,s,x.id));
+  const nextBy=teachers(c).filter(touches);
   if(i.m)return `<div class="st mile"><div class="dot" aria-hidden="true"><span></span></div><div class="body"><span class="tname">${esc(i.n)}</span></div></div>`;
   const ed=editing===key;
-  const mineNext=nxt.get(c+'~'+me)?.t===i.id;
+  const mineNext=touches(me),mineBlock=planned(c,me,i.id);
+  const subPlanN=s=>ss.filter(x=>planned(c,s,x.id)).length;
   const cls=p?'done':mineNext?'isnext':nextBy.length?'theirnext':'';
   return `<div class="st ${cls}">
     <button class="dot" data-tick="${esc(i.id)}" aria-label="${p?'Completed: '+esc(i.n):'Mark '+esc(i.n)+' complete'}" ${ro?'disabled':''}><span>${p?'✓':''}</span></button>
@@ -268,11 +318,13 @@ function station(c,i,ro){
       <div class="row1"><button class="tname" data-tog="${esc(i.id)}" aria-expanded="${isOpen}">${esc(i.n)}</button>
         ${i.l?`<span class="chip">${esc(i.l)}</span>`:''}
         ${p?`<span class="stamp">✓ ${p.d?fmtDate(p.d)+' · ':''}${esc(p.by)}</span>`:''}
-        ${nextBy.map(s=>`<span class="nexttag ${s===me?'':'other'}">${s===me?'My next':esc(s)+' next'}</span>`).join('')}</div>
+        ${ss.length&&!p?`<span class="chip">${sdone} of ${ss.length} subtopics</span>`:''}
+        ${nextBy.map(s=>{const n=planned(c,s,i.id)?0:subPlanN(s);return `<span class="nexttag ${s===me?'':'other'}">${s===me?'In my plan':esc(s)+' plan'}${n?` (${n} subtopic${n>1?'s':''})`:''}</span>`}).join('')}</div>
       ${ed?`<form class="form" data-save="${esc(i.id)}"><label for="dt">Completed on</label><input type="date" id="dt" value="${esc(p?.d||today())}" required><button class="btn pri sm">Save</button><button type="button" class="btn sm ghost" data-cancel>Cancel</button></form>`:''}
-      ${!ro&&!ed?`<div class="acts">${p?`<button class="btn sm ghost" data-edit="${esc(i.id)}">Change date</button><button class="btn sm ghost" data-undo="${esc(i.id)}">Undo</button>`:`<button class="btn sm pri" data-today="${esc(i.id)}">✓ Done today</button><button class="btn sm ghost" data-edit="${esc(i.id)}">Done on another date…</button>`}
-        ${mineNext?`<button class="btn sm ghost" data-next="">Clear my next</button>`:p?'':`<button class="btn sm ghost" data-next="${esc(i.id)}">I’ll teach this next</button>`}</div>`:''}
-      ${isOpen?`<div class="det">${topicDetail(i)}</div>`:''}
+      ${!ro&&!ed?`<div class="acts">${p?(own?`<button class="btn sm ghost" data-edit="${esc(i.id)}">Change date</button><button class="btn sm ghost" data-undo="${esc(i.id)}">Undo</button>`:''):`<button class="btn sm pri" data-today="${esc(i.id)}">✓ Done today</button><button class="btn sm ghost" data-edit="${esc(i.id)}">Done on another date…</button>`}
+        ${p?'':`<button class="btn sm ${mineBlock?'pri':'ghost'}" data-plan="${esc(i.id)}" aria-pressed="${mineBlock}">${mineBlock?'✓ In my plan':'Add to my plan'}</button>`}
+        ${ss.length?`<button class="btn sm ghost" data-tog="${esc(i.id)}" aria-expanded="${isOpen}">${isOpen?'Hide subtopics':'Subtopics…'}</button>`:''}</div>`:''}
+      ${isOpen?`<div class="det">${topicDetail(i,c,ro)}</div>`:''}
     </div></div>`;
 }
 function classView(c){
@@ -283,13 +335,13 @@ function classView(c){
   <div class="head"><h1 style="color:${k.y===9?'inherit':ycol(k.y)}">${esc(c)}</h1><span class="chip">${sch?esc(sch.name):'No route map yet'}</span></div>
   <div class="summary" style="--c:${ycol(k.y)}">
     ${sch?`<div><div class="big">${st.pct}%</div><div class="muted">${st.done} of ${st.n} topics done</div></div>`:''}
-    <div class="kv">${tl.map(s=>`<b>${esc(s)}${s===me?' (you)':''}</b><span>${k.t[s].length} lessons a fortnight · ${esc(slotText(k.t[s]))}${nextOf(c,s)?' · next: '+esc(nextOf(c,s).n):''}</span>`).join('')}</div>
+    <div class="kv">${tl.map(s=>`<b>${esc(s)}${s===me?' (you)':''}</b><span>${k.t[s].length} lessons a fortnight · ${esc(slotText(k.t[s]))}${plansOf(c,s).length?' · plan: '+planList(c,s,4):''}</span>`).join('')}</div>
   </div>
   ${ro&&me?`<p class="note">You don’t teach ${esc(c)}, so this is read-only.</p>`:''}
   ${!me?`<p class="note">Choose yourself in <b>I am</b> to tick off topics.</p>`:''}
   ${sch?`<div class="route ${k.y===9?'y9':k.y===11?'y11':''}" style="--c:${ycol(k.y)}">${sch.sections.map((s,si)=>{
     const inner=s.items.map(i=>station(c,i,ro)).join('');
-    const left=s.items.filter(i=>!i.m&&!prog.has(c+'~'+i.id)).length;
+    const left=s.items.filter(i=>!i.m&&!blockRec(c,i)).length;
     const head=`<div class="sect"><h2>${esc(s.name)}</h2><span class="muted">${s.items.filter(i=>!i.m).length-left} of ${s.items.filter(i=>!i.m).length} done</span>${!ro&&left&&s.prev?`<button class="btn sm ghost" data-all="${si}">Mark all done</button>`:''}</div>`;
     return s.prev?`<details class="prev"><summary>${esc(s.name)} (taught last year)</summary>${head}${inner}</details>`:head+inner;
   }).join('')}</div>`:`<div class="empty"><p>No route map has been uploaded for ${esc(c)} yet.</p></div>`}`;
@@ -300,11 +352,11 @@ function deptView(){
   const cs=Object.keys(D.classes).filter(c=>(yearFilter==='all'||D.classes[c].y==yearFilter)&&scheme(c)).sort((a,b)=>D.classes[a].y-D.classes[b].y||a.localeCompare(b));
   view.innerHTML=`<div class="head"><h1>Department overview</h1><span class="muted">Where every class is on its route map</span></div>
   <div class="filters">${['all',...ys.filter(y=>y<12)].map(y=>`<button data-year="${y}" aria-pressed="${yearFilter==y}">${y==='all'?'All years':'Year '+y}</button>`).join('')}</div>
-  <table class="dept stack"><thead><tr><th>Class</th><th>Teachers</th><th>Route map</th><th>Progress</th><th>Last completed</th><th>Next</th></tr></thead><tbody>
+  <table class="dept stack"><thead><tr><th>Class</th><th>Teachers</th><th>Route map</th><th>Progress</th><th>Last completed</th><th>Planned</th></tr></thead><tbody>
   ${cs.map(c=>{const k=D.classes[c],st=stats(c);return `<tr><td><a href="#class-${encodeURIComponent(c)}">${esc(c)}</a></td><td>${teachers(c).map(esc).join(', ')}</td><td>${esc(scheme(c).name)}</td>
   <td><div class="pct" style="--c:${ycol(k.y)}"><div class="meter"><i style="width:${st.pct}%"></i></div><span>${st.pct}%</span></div></td>
   <td>${st.last?esc(st.last.i.n)+'<br><span class="muted">'+fmtDate(st.last.p.d)+' · '+esc(st.last.p.by)+'</span>':'<span class="muted">—</span>'}</td>
-  <td>${teachers(c).map(s=>{const n=nextOf(c,s);return n?`${esc(s)}: ${esc(n.n)}`:''}).filter(Boolean).join('<br>')||'<span class="muted">—</span>'}</td></tr>`}).join('')}</tbody></table>`;
+  <td>${teachers(c).map(s=>{const l=planList(c,s,3);return l?`${esc(s)}: ${l}`:''}).filter(Boolean).join('<br>')||'<span class="muted">—</span>'}</td></tr>`}).join('')}</tbody></table>`;
 }
 
 function mapsView(){
@@ -360,17 +412,17 @@ view.addEventListener('click',e=>{
   if(b.dataset.day){ttDay=b.dataset.day;render();return}
   if(b.dataset.tog){const k=(c||'~map')+'~'+b.dataset.tog;open.has(k)?open.delete(k):open.add(k);render();return}
   if(!c)return;
-  if(b.dataset.tick!==undefined||b.dataset.today){const t=b.dataset.tick??b.dataset.today;if(!prog.has(c+'~'+t)){markDone(c,t,today());if(nxt.get(c+'~'+me)?.t===t)setNext(c,null)}return}
+  if(b.dataset.tick!==undefined||b.dataset.today){const t=b.dataset.tick??b.dataset.today;const i=items(c).find(x=>x.id===t);if(i&&!blockRec(c,i))tickToday(c,t);return}
+  if(b.dataset.stick){const t=b.dataset.stick;prog.has(c+'~'+t)?unmark(c,t):tickToday(c,t);return}
+  if(b.dataset.plan){togglePlan(c,b.dataset.plan);return}
   if(b.dataset.edit){editing=c+'~'+b.dataset.edit;render();$('#dt')?.focus();return}
   if('cancel' in b.dataset){editing=null;render();return}
   if(b.dataset.undo){unmark(c,b.dataset.undo);return}
-  if(b.dataset.next!==undefined){setNext(c,b.dataset.next);return}
-  if(b.dataset.all){(async()=>{const s=scheme(c).sections[+b.dataset.all];for(const i of s.items)if(!i.m&&!prog.has(c+'~'+i.id))await markDone(c,i.id,'');})();return}
+  if(b.dataset.all){(async()=>{const s=scheme(c).sections[+b.dataset.all];for(const i of s.items)if(!i.m&&!blockRec(c,i))await markDone(c,i.id,'');})();return}
 });
 view.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;const c=decodeURIComponent(route().slice(6));const t=f.dataset.save;const d=f.querySelector('input').value||today();
-  editing=null;markDone(c,t,d);
-  if(nxt.get(c+'~'+me)?.t===t)setNext(c,null);
+  editing=null;markDone(c,t,d);dropPlan(c,t);
 });
 meSel.addEventListener('change',()=>{me=meSel.value;store('rm:me',me||null);render()});
 addEventListener('hashchange',()=>{editing=null;render()});
@@ -396,7 +448,7 @@ addEventListener('hashchange',()=>{editing=null;render()});
   }
   let pending=2;const timer=setTimeout(()=>note('Still connecting to the shared progress… what you see may be out of date.'),10000);
   const sub=(col,map)=>db.collection(dbCol(col)).onSnapshot(snap=>{
-    map.clear();for(const d of snap.docs){const v=d.data();if(v&&typeof v.c==='string'&&typeof v.t==='string')map.set(col==='progress'?v.c+'~'+v.t:v.c+'~'+v.s,v)}
+    map.clear();for(const d of snap.docs){const v=d.data();if(v&&typeof v.c==='string'&&typeof v.t==='string')map.set(col==='progress'?v.c+'~'+v.t:d.id,v)}
     if(!snap.metadata.fromCache&&--pending<=0){clearTimeout(timer);note('')}
     render();
   },err=>{clearTimeout(timer);note('Shared progress could not be loaded. Changes may not save.')});
