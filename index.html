@@ -144,13 +144,27 @@ button.cl:hover{outline:2px solid var(--c)}span.cl{padding-top:6px}
 </style>
 <footer class="wrap" style="padding-bottom:32px"><p class="note" id="status" hidden></p><p class="muted" style="font-size:13px">Built from the 2026–27 route map planners, route map slides and timetable. Completions and “next” choices are shared with everyone in the department.</p></footer>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>
 {
+// ===== Shared saving: Firebase project (same one as the panto planner) =====
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDv3JfyJWQ6BFJ03WQIK4OJ4OnQWNY5uNo",
+  authDomain: "javelin-toss-fe81d.firebaseapp.com",
+  projectId: "javelin-toss-fe81d",
+  storageBucket: "javelin-toss-fe81d.firebasestorage.app",
+  messagingSenderId: "310679295817",
+  appId: "1:310679295817:web:65a93e4940e62a5ae5ac98"
+};
+const COLS={progress:'routemaps_progress',next:'routemaps_next'}; // Firestore collection names
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const view=$('#view'), meSel=$('#me'), statusEl=$('#status');
-let D=null, me='', db=null, local=false;
+let D=null, me='', db=null, local=false, viaFirebase=false;
+const dbCol=c=>viaFirebase?COLS[c]:c;
 const prog=new Map(); // `${cls}~${tid}` -> {c,t,d,by}
 const nxt=new Map();  // `${cls}~${staff}` -> {c,s,t}
 const open=new Set(); let editing=null; let yearFilter='all';
@@ -184,8 +198,8 @@ async function put(col,id,val){
   if(val)map.set(key,val);else map.delete(key);
   render();
   if(local){store('rm:'+col,JSON.stringify([...map]));return}
-  try{const ref=db.collection(col).doc(id.replace(/[^A-Za-z0-9_\-.~:@+]/g,'_'));val?await ref.set(val):await ref.delete()}
-  catch(e){note(e&&e.code==='invalid_argument'?'You can view this page but not save changes. Ask the owner to share it with you as a Contributor or Editor.':e&&e.code==='quota_exceeded'?'The shared store is full, so this change was not saved.':'That change could not be saved. Please try again.')}
+  try{const ref=db.collection(dbCol(col)).doc(id.replace(/[^A-Za-z0-9_\-.~:@+]/g,'_'));val?await ref.set(val):await ref.delete()}
+  catch(e){note(e&&e.code==='permission-denied'?'The shared database refused this change. Check the Firestore rules include the Route Maps section.':e&&e.code==='invalid_argument'?'You can view this page but not save changes. Ask the owner to share it with you as a Contributor or Editor.':e&&e.code==='quota_exceeded'?'The shared store is full, so this change was not saved.':'That change could not be saved. Please try again.')}
 }
 const markDone=(c,t,d)=>put('progress',c+'~'+t,{c,t,d,by:me,at:new Date().toISOString()});
 const unmark=(c,t)=>put('progress',c+'~'+t,null);
@@ -367,14 +381,21 @@ addEventListener('hashchange',()=>{editing=null;render()});
   meSel.insertAdjacentHTML('beforeend',D.staff.map(s=>`<option>${esc(s)}</option>`).join(''));
   const saved=recall('rm:me');if(saved&&D.staff.includes(saved)){me=saved;meSel.value=saved}
   render();
-  db=window.claude?.use?await window.claude.use('db'):null;
+  if(window.claude?.use){db=await window.claude.use('db')}
+  else if(window.firebase&&FIREBASE_CONFIG.apiKey){
+    try{
+      if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
+      await firebase.auth().signInAnonymously();
+      db=firebase.firestore();viaFirebase=true;
+    }catch(e){db=null}
+  }
   if(!db){
     local=true;
     try{for(const[k,v]of JSON.parse(recall('rm:progress')||'[]'))prog.set(k,v);for(const[k,v]of JSON.parse(recall('rm:next')||'[]'))nxt.set(k,v)}catch(e){}
-    note('Shared saving isn’t available here, so ticks are only saved on this device. Open the page from its claude.ai link to share progress with the department.');render();return;
+    note('Shared saving couldn’t connect, so ticks are only being saved on this device for now. Check your internet connection and reload.');render();return;
   }
   let pending=2;const timer=setTimeout(()=>note('Still connecting to the shared progress… what you see may be out of date.'),10000);
-  const sub=(col,map)=>db.collection(col).onSnapshot(snap=>{
+  const sub=(col,map)=>db.collection(dbCol(col)).onSnapshot(snap=>{
     map.clear();for(const d of snap.docs){const v=d.data();if(v&&typeof v.c==='string'&&typeof v.t==='string')map.set(col==='progress'?v.c+'~'+v.t:v.c+'~'+v.s,v)}
     if(!snap.metadata.fromCache&&--pending<=0){clearTimeout(timer);note('')}
     render();
